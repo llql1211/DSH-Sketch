@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 
 ## [未发布]
 
+### Added
+
+- `sketch_function` 与 `aisketch-plot` 画布新增可选 `title`（与 `show_card` 一致）：卡片左上角优先显示标题，未填写时仍回退到首条表达式；工具参数、校验、提示词与持久化 spec 同步支持
+
+### Fixed
+
+- 修复函数图图例：图例框按实测文字宽度贴合内容（上限为画布宽度的 72%），长标签不再按 16 字符硬切，短标签也不再留下空白灰底；仅超长标签才按像素宽度省略，窄画布下图例仍完整落在画布内
+
 ## [0.4.0+upstream.0.3.0] - 2026-11-26
 
 编号方案切换：自本版起采用 `A.B.C+upstream.X.Y.Z`，`A.B.C` 为本 fork 独立版本（从 0.4.0 起，高于旧基线 0.3.0，避免构建元数据不参与比较导致的版本倒挂），`+upstream.0.3.0` 记录上游基线（构建元数据，不参与版本优先级比较）。旧 tag `v0.3.0+fork.1` 保留原样，不改写、不重命名。
