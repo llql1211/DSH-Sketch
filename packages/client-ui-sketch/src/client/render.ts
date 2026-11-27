@@ -359,7 +359,52 @@ export interface LegendEntry {
   readonly width: number
 }
 
-/** Draw a compact legend in the top-right corner, over a translucent backdrop. */
+/**
+ * Width of a string in the context's current font.
+ *
+ * The fallback keeps the layout deterministic for stub contexts (and for a
+ * font that has not loaded yet): count CJK glyphs as full-width, Latin as
+ * half-width. Real canvases always answer through `measureText`.
+ */
+function textWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  if (typeof ctx.measureText === 'function') {
+    try {
+      const measured = ctx.measureText(text).width
+      if (Number.isFinite(measured) && measured > 0) return measured
+    } catch {
+      // Fall through to the estimate below.
+    }
+  }
+  let units = 0
+  for (const char of text) units += char.codePointAt(0)! > 0xff ? 1 : 0.55
+  return units * 11
+}
+
+/** Clip text to a pixel budget with an ellipsis, measured rather than counted. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (maxWidth <= 0) return ''
+  if (textWidth(ctx, text) <= maxWidth) return text
+  const budget = maxWidth - textWidth(ctx, '…')
+  if (budget <= 0) return '…'
+  let lo = 0
+  let hi = text.length
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (textWidth(ctx, text.slice(0, mid)) <= budget) lo = mid
+    else hi = mid - 1
+  }
+  return `${text.slice(0, lo)}…`
+}
+
+/**
+ * Draw a compact legend in the top-right corner, over a translucent backdrop.
+ *
+ * The box hugs the longest label: its width is exactly the swatch gutter, the
+ * measured text and a small right padding, so short labels leave no empty grey
+ * strip. It stops short of two thirds of the canvas so a handful of long labels
+ * cannot swallow the curves; only beyond that cap is an ellipsis used, sized by
+ * measured pixels rather than a guessed glyph count.
+ */
 export function drawLegend(
   ctx: CanvasRenderingContext2D,
   vp: Viewport,
@@ -368,17 +413,23 @@ export function drawLegend(
 ): void {
   if (entries.length === 0) return
   const rowH = 18
-  const boxW = 150
-  const boxH = entries.length * rowH + 10
-  const x0 = vp.width - boxW - 8
-  const y0 = 8
-  ctx.fillStyle = palette === DARK_COLORS ? 'rgba(20,20,24,.72)' : 'rgba(255,255,255,.78)'
-  ctx.fillRect(x0, y0, boxW, boxH)
+  const textX = 42
+  const padRight = 10
   ctx.font = '11px system-ui, sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
+
+  const cap = Math.max(40, vp.width - 16)
+  const maxBoxW = Math.max(40, Math.min(cap, vp.width * 0.72))
+  const needed = Math.max(...entries.map((entry) => textWidth(ctx, entry.label))) + textX + padRight
+  const boxW = Math.min(maxBoxW, needed)
+  const boxH = entries.length * rowH + 10
+  const x0 = Math.max(4, vp.width - boxW - 8)
+  const y0 = 8
+  ctx.fillStyle = palette === DARK_COLORS ? 'rgba(20,20,24,.72)' : 'rgba(255,255,255,.78)'
+  ctx.fillRect(x0, y0, boxW, boxH)
   entries.forEach((entry, index) => {
-    const y = y0 + 9 + index * rowH + rowH / 2 - 9
+    const y = y0 + 9 + index * rowH
     ctx.strokeStyle = entry.color
     ctx.lineWidth = Math.max(1, entry.width)
     ctx.setLineDash([...entry.dash])
@@ -388,7 +439,6 @@ export function drawLegend(
     ctx.stroke()
     ctx.setLineDash([])
     ctx.fillStyle = palette.text
-    const label = entry.label.length > 16 ? `${entry.label.slice(0, 15)}…` : entry.label
-    ctx.fillText(label, x0 + 42, y)
+    ctx.fillText(fitText(ctx, entry.label, boxW - textX - padRight), x0 + textX, y)
   })
 }
