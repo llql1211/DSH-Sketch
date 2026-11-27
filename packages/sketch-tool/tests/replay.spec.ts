@@ -52,6 +52,12 @@ describe('replay', () => {
     expect(spec?.curves[0]).toBe('x^2')
   })
 
+  it('persists the title the card reads back for its header', async () => {
+    const ctx = await setup()
+    const result = await call(ctx, { title: '二阶系统阶跃响应对比', expr: 'sin(x)' })
+    expect(readSpecLikeTheCard(result.meta)?.title).toBe('二阶系统阶跃响应对比')
+  })
+
   it('survives a JSON round trip unchanged', async () => {
     const ctx = await setup()
     const result = await call(ctx, {

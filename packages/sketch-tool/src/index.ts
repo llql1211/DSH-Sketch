@@ -22,6 +22,7 @@ import {
   DASH_PRESETS,
   MAX_CANVAS_CURVES,
   MAX_CANVAS_MARKS,
+  MAX_CANVAS_TITLE,
   ParseError,
   build,
   canvasExpressions,
@@ -41,6 +42,7 @@ const MAX_TAYLOR_ORDER = 12
 
 /** Parsed tool args; `execute` checks the constraints the schema DSL cannot express. */
 interface SketchArgs {
+  title?: string
   expr?: string
   curves?: readonly unknown[]
   x_min?: number
@@ -64,6 +66,14 @@ function isFiniteNumber(value: unknown): value is number {
 
 /** Reject the argument values the parameter schema cannot express. */
 function validateArgs(args: SketchArgs): void {
+  if (args.title !== undefined) {
+    if (typeof args.title !== 'string' || args.title.trim().length === 0) {
+      throw new Error('invalid title: expected a non-empty string')
+    }
+    if (args.title.length > MAX_CANVAS_TITLE) {
+      throw new Error(`invalid title: at most ${MAX_CANVAS_TITLE} characters`)
+    }
+  }
   if (args.data !== undefined || args.dataset !== undefined || args.series !== undefined) {
     throw new Error('data charts are not function plots: use show_card with kind "chart" and a real series instead')
   }
@@ -282,11 +292,11 @@ function summarize(spec: CanvasSpec, geometry: ReturnType<typeof resolveCanvas>)
   return lines.join('\n')
 }
 
-/** The pending card for a call: echo the first expression the model asked for. */
+/** The pending card for a call: the declared title, else the first expression. */
 function presentSketchCall(args: SketchArgs): ToolCallView {
   const first = typeof args.expr === 'string' ? args.expr : (Array.isArray(args.curves) ? args.curves[0] : undefined)
-  const title = typeof first === 'string' ? first : 'function canvas'
-  return { card: 'generic', title, kind: 'read' }
+  const fallback = typeof first === 'string' ? first : 'function canvas'
+  return { card: 'generic', title: args.title?.trim() || fallback, kind: 'read' }
 }
 
 /** Non-browser surfaces get the computed prose; browsers draw from presentationMeta. */
@@ -309,8 +319,10 @@ export function apply(ctx: Context): void {
       + 'Taylor approximation, put a fenced block tagged aisketch-plot on the opening line (```aisketch-plot) '
       + 'in your answer, containing the canvas spec as JSON. Place the fence right after the sentence it '
       + 'illustrates and continue the explanation in the next paragraph, so the plot sits between text '
-      + 'instead of at the end. A canvas is {"curves":["x^2", ...], "x":[min,max], "y":[min,max], '
-      + '"params":{"A":[min,max,value]}, "marks":[...], "legend":true}: curves are y=f(x) expressions '
+      + 'instead of at the end. A canvas is {"title":"short heading", "curves":["x^2", ...], "x":[min,max], "y":[min,max], '
+      + '"params":{"A":[min,max,value]}, "marks":[...], "legend":true}. `title` is optional: write a short '
+      + 'descriptive heading (at most 200 characters, like show_card) for the card top-left; without it '
+      + 'the first expression is shown. `curves` are y=f(x) expressions '
       + '(bare strings or {expr,color,dash,width,label} objects), x/y windows are optional, and every mark '
       + 'is optional. Mark types: tangent {curve?,x?}, area {curve?,a,b,n?}, poly {curve?,center?,order?,label?}, '
       + 'vline {x,curve?,y0?,y1?,label?,color?,dash?,width?} (a finite guide; y1 defaults to f(x), y0 to 0), '
@@ -327,6 +339,8 @@ export function apply(ctx: Context): void {
       'Validate a function-canvas spec and return a short computed summary. The public figure goes in '
       + 'the FINAL answer as a fenced ```aisketch-plot block containing this exact JSON spec, placed '
       + 'between the paragraphs it explains. '
+      + 'Set an optional `title` (at most 200 characters) to name the plot in the card header, the way '
+      + 'show_card names its cards; when omitted the first expression is shown. '
       + 'Give 1..8 curves as `curves` (bare "y=f(x)" strings, or {expr,color,dash,width,label} objects) '
       + 'and optionally a single `expr` as the first curve. Expressions use x as the variable (sin, cos, '
       + 'tan, exp, log, sqrt, abs, and pi/e are available; implicit multiplication like `2x` works). '
@@ -336,6 +350,11 @@ export function apply(ctx: Context): void {
       + 'Data charts belong to show_card kind "chart", not here. Returns what was drawn plus any computed '
       + 'quantity.',
     parameters: {
+      title: {
+        type: 'string',
+        description: 'Optional short heading for the plot card, at most 200 characters. Shown in the '
+          + 'top-left; when omitted the first expression is used.',
+      },
       expr: {
         type: 'string',
         description: 'The first curve: a function of x, e.g. "x^2", "A*sin(w*x+p)", "sin(x)/x".',

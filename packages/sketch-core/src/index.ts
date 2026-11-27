@@ -92,6 +92,7 @@ export {
   MAX_CANVAS_MARKS,
   MAX_CANVAS_LABEL,
   MAX_CANVAS_TEXT,
+  MAX_CANVAS_TITLE,
   SKETCH_COLOR_NAMES,
   isSketchColor,
   upgradeSpec,

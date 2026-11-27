@@ -43,6 +43,7 @@ describe('registration', () => {
     expect(prompt).toContain('do not write HTML')
     expect(prompt).toContain('aisketch-plot')
     expect(prompt).toContain('chart')
+    expect(prompt).toContain('"title":"short heading"')
   })
 })
 
@@ -52,6 +53,22 @@ describe('drawing a canvas', () => {
     expect(result.isError).toBeFalsy()
     expect(result.value).toMatchObject({ spec: { curves: ['x^2'] } })
     expect(textOf(result.content)).toContain('Drew 1 curve(s)')
+  })
+
+  it('carries an optional title into the spec for the card header', async () => {
+    const result = await run(ctx.tools, call('sketch_function', {
+      title: '  阻尼响应对比  ', expr: 'sin(x)',
+    }))
+    expect(result.isError).toBeFalsy()
+    expect(result.value).toMatchObject({ spec: { title: '阻尼响应对比', curves: ['sin(x)'] } })
+  })
+
+  it('rejects an empty or oversized title', async () => {
+    for (const title of ['', '   ', 'x'.repeat(201)]) {
+      const result = await run(ctx.tools, call('sketch_function', { title, expr: 'sin(x)' }))
+      expect(result.isError).toBe(true)
+      expect(textOf(result.content)).toContain('invalid title')
+    }
   })
 
   it('carries explicit x and y windows in the spec', async () => {

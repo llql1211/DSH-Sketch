@@ -161,6 +161,8 @@ export type SketchFigureProps = { readonly spec: CanvasSpec } & PropsLocale<type
 
 /** One plot surface: the head row, the Canvas with its readout tracer, and sliders. */
 interface SketchPlotProps extends SketchFigureProps {
+  /** The card heading: the spec's title, or the first expression as fallback. */
+  readonly title: string
   readonly width: number
   readonly height: number
   readonly equalAspect: boolean
@@ -170,7 +172,7 @@ interface SketchPlotProps extends SketchFigureProps {
 }
 
 /** Render one canvas spec as a live plot. */
-function SketchPlot({ spec, t, width, height, equalAspect, onEqualAspectChange, onExpand, onClose }: SketchPlotProps) {
+function SketchPlot({ spec, t, title, width, height, equalAspect, onEqualAspectChange, onExpand, onClose }: SketchPlotProps) {
   const canvas = useRef<HTMLCanvasElement | null>(null)
   const themeRefresh = useThemeRefresh()
 
@@ -183,7 +185,6 @@ function SketchPlot({ spec, t, width, height, equalAspect, onEqualAspectChange, 
 
   const params = Object.entries(spec.params ?? {})
   const lead = leadName(spec)
-  const title = canvasExpressions(spec)[0] ?? t('card.title')
 
   useEffect(() => {
     setPlaying(false)
@@ -396,6 +397,7 @@ function SketchPlot({ spec, t, width, height, equalAspect, onEqualAspectChange, 
 export function SketchFigure({ spec, t }: SketchFigureProps) {
   const [expanded, setExpanded] = useState(false)
   const [equalAspect, setEqualAspect] = useState(false)
+  const title = spec.title || canvasExpressions(spec)[0] || t('card.title')
   useEffect(() => {
     if (!expanded) return
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -409,6 +411,7 @@ export function SketchFigure({ spec, t }: SketchFigureProps) {
       <SketchPlot
         spec={spec}
         t={t}
+        title={title}
         width={WIDTH}
         height={HEIGHT}
         equalAspect={equalAspect}
@@ -422,12 +425,13 @@ export function SketchFigure({ spec, t }: SketchFigureProps) {
               className={CLS.dialog}
               role="dialog"
               aria-modal="true"
-              aria-label={canvasExpressions(spec)[0]}
+              aria-label={title}
               onClick={(event) => event.stopPropagation()}
             >
               <SketchPlot
                 spec={spec}
                 t={t}
+                title={title}
                 width={EXPANDED_WIDTH}
                 height={EXPANDED_HEIGHT}
                 equalAspect={equalAspect}

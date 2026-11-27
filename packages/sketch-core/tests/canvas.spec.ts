@@ -29,6 +29,14 @@ describe('upgradeSpec', () => {
     })
   })
 
+  it('keeps a trimmed card title and ignores an empty one', () => {
+    expect(upgradeSpec({ title: '  阻尼响应对比  ', curves: ['sin(x)'] })).toEqual({
+      title: '阻尼响应对比', curves: ['sin(x)'],
+    })
+    expect(upgradeSpec({ title: '   ', curves: ['sin(x)'] })).toEqual({ curves: ['sin(x)'] })
+    expect(upgradeSpec({ title: 42, curves: ['sin(x)'] })).toEqual({ curves: ['sin(x)'] })
+  })
+
   it('upgrades an old spec into curves and marks', () => {
     expect(upgradeSpec({ expr: 'x^2', compare: ['2x'], range: { x: [-1, 1] }, mode: 'taylor', order: 3 })).toEqual({
       curves: ['x^2', '2x'],

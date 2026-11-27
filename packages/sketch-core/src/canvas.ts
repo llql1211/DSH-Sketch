@@ -49,6 +49,9 @@ export const MAX_CANVAS_LABEL = 48
 /** Upper bound on a free note's text. */
 export const MAX_CANVAS_TEXT = 80
 
+/** Upper bound on the card heading; matches show_card's title budget. */
+export const MAX_CANVAS_TITLE = 200
+
 /** Named colors accepted alongside `#rgb` / `#rrggbb`. */
 export const SKETCH_COLOR_NAMES = [
   'black', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'cyan',
@@ -157,6 +160,8 @@ export type CanvasParam = readonly [min: number, max: number, value: number]
 
 /** The complete canvas request. */
 export interface CanvasSpec {
+  /** Short heading shown in the card's top-left, like `show_card`'s title. */
+  readonly title?: string
   /** Curves in draw order; 1..MAX_CANVAS_CURVES. */
   readonly curves: readonly CurveSpec[]
   /** Explicit x-window; auto-fitted when absent. */
@@ -448,8 +453,9 @@ function legacyModeMark(raw: Record<string, unknown>): MarkSpec | undefined {
 /**
  * Upgrade any admitted sketch spelling into the canvas spec.
  *
- * Accepts the new canvas fields, the old canonical spec (`expr` + `compare` +
- * `mode`) and the old tool-argument names (`x_min`, `y_max`, `curves`, ...).
+ * Accepts the new canvas fields (including the optional `title`), the old
+ * canonical spec (`expr` + `compare` + `mode`) and the old tool-argument names
+ * (`x_min`, `y_max`, `curves`, ...).
  * A payload naming the retired `data` mode is refused outright: drawing a
  * function line in its place would look like a successful render of the wrong
  * chart.
@@ -499,7 +505,9 @@ export function upgradeSpec(value: unknown): CanvasSpec | null {
   }
 
   const params = asParams(value.params)
+  const title = typeof value.title === 'string' ? value.title.trim().slice(0, MAX_CANVAS_TITLE) : ''
   return {
+    ...title === '' ? {} : { title },
     curves,
     ...x === undefined ? {} : { x },
     ...y === undefined ? {} : { y },
