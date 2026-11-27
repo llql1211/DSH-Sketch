@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 
 - `sketch_function` 与 `aisketch-plot` 画布新增可选 `title`（与 `show_card` 一致）：卡片左上角优先显示标题，未填写时仍回退到首条表达式；工具参数、校验、提示词与持久化 spec 同步支持
 
+### Changed
+
+- 重写 `docs/FORK.md` 为面向用户的 fork 指南：以「能做什么 / 怎么用 / 与上游的差异 / 安装 / 反馈」组织内容，维护者信息收拢到末尾附录
+
 ### Fixed
 
 - 修复函数图图例：图例框按实测文字宽度贴合内容（上限为画布宽度的 72%），长标签不再按 16 字符硬切，短标签也不再留下空白灰底；仅超长标签才按像素宽度省略，窄画布下图例仍完整落在画布内
