@@ -284,7 +284,20 @@ export interface NoteDraw {
   readonly dot: boolean
 }
 
-/** Draw a point note or a floating text note in math coordinates. */
+/** Note caption font, line box and the gap kept at the canvas border. */
+const NOTE_FONT = '12px system-ui, sans-serif'
+const NOTE_LINE = 12
+const NOTE_EDGE = 4
+
+/**
+ * Draw a point note or a floating text note in math coordinates.
+ *
+ * A caption is anchored to a data point, but the text is only ink: an offset
+ * (or an anchor near a frame edge) used to push it past the canvas, where the
+ * browser clipped it and left a half-visible label. Clamp the caption's *ink
+ * box* — not just its anchor — according to its measured width, alignment and
+ * baseline, and let a leader line follow the text to its new position.
+ */
 export function drawNote(ctx: CanvasRenderingContext2D, vp: Viewport, note: NoteDraw): void {
   const sx = vp.px(note.x)
   const sy = vp.py(note.y)
@@ -296,19 +309,40 @@ export function drawNote(ctx: CanvasRenderingContext2D, vp: Viewport, note: Note
     ctx.fill()
   }
   if (note.text === undefined || note.text === '') return
-  const tx = sx + note.dx
-  const ty = sy + note.dy
+
+  ctx.font = NOTE_FONT
+  const alignRight = note.dx < 0
+  const alignBottom = note.dy < 0
+  // Longer than the frame: ellipsize by measured pixels instead of spilling.
+  const label = fitText(ctx, note.text, Math.max(0, vp.width - NOTE_EDGE * 2))
+  if (label === '') return
+  const width = textWidth(ctx, label)
+
+  // `textAlign`/`textBaseline` decide which side of (tx, ty) the glyphs sit;
+  // clamp that whole box into the canvas, keeping a small border gap.
+  let tx = sx + note.dx
+  let ty = sy + note.dy
+  if (alignRight) {
+    tx = Math.min(vp.width - NOTE_EDGE, Math.max(NOTE_EDGE + width, tx))
+  } else {
+    tx = Math.min(vp.width - NOTE_EDGE - width, Math.max(NOTE_EDGE, tx))
+  }
+  if (alignBottom) {
+    ty = Math.min(vp.height - NOTE_EDGE, Math.max(NOTE_EDGE + NOTE_LINE, ty))
+  } else {
+    ty = Math.min(vp.height - NOTE_EDGE - NOTE_LINE, Math.max(NOTE_EDGE, ty))
+  }
+
   if (note.dot) {
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(sx, sy)
-    ctx.lineTo(tx - (note.dx < 0 ? -2 : 2), ty + 2)
+    ctx.lineTo(tx - (alignRight ? -2 : 2), ty + 2)
     ctx.stroke()
   }
-  ctx.font = '12px system-ui, sans-serif'
-  ctx.textAlign = note.dx < 0 ? 'right' : 'left'
-  ctx.textBaseline = note.dy < 0 ? 'bottom' : 'top'
-  ctx.fillText(note.text, tx, ty)
+  ctx.textAlign = alignRight ? 'right' : 'left'
+  ctx.textBaseline = alignBottom ? 'bottom' : 'top'
+  ctx.fillText(label, tx, ty)
 }
 
 /** Draw a highlighted point with an optional label. */
