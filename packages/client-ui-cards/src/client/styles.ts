@@ -268,7 +268,7 @@ const SHEET = `
   font-family: 'Segoe Script', 'Comic Sans MS', 'KaiTi', '楷体', 'Kaiti SC', 'STKaiti', cursive;
 }
 .${CLS.figureSvg} {
-  background: #ffffff;
+  background: var(--dsw-alias-bg-base, #ffffff);
 }
 .${CLS.saveBody} {
   width: 100%;

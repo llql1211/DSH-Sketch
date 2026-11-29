@@ -21,6 +21,15 @@ describe('resolveCssVariables', () => {
     expect(resolveCssVariables(markup, read)).toBe('<path style="stroke:rgba(0, 0, 0, 0.12)"/>')
   })
 
+  it('resolves a token nested inside color-mix, keeping the mix intact', () => {
+    const local = new Map([['--dsw-alias-bg-base', 'rgb(31, 32, 35)']])
+    const localRead = (name: string): string => local.get(name) ?? ''
+    const markup = 'fill="color-mix(in srgb, var(--dsw-alias-bg-base, #ffffff) 88%, #378add)"'
+    expect(resolveCssVariables(markup, localRead)).toBe(
+      'fill="color-mix(in srgb, rgb(31, 32, 35) 88%, #378add)"',
+    )
+  })
+
   it('leaves markup without variables untouched and handles several in one string', () => {
     expect(resolveCssVariables('<svg fill="#fff"/>', read)).toBe('<svg fill="#fff"/>')
     expect(resolveCssVariables('a var(--x, red) b var(--dsw-alias-label-primary, #000) c', read)).toBe('a red b #e6e6e6 c')

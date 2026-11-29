@@ -3,6 +3,7 @@ import type { AtomShellParams, ConnectedBodiesParams, InclineForceParams, Orbita
 import { parseFigurePayload } from '@aisketch/cards-core'
 import {
   FIGURE_HEIGHT,
+  FIGURE_PALETTE,
   FIGURE_WIDTH,
   buildAtomShellLayout,
   buildConnectedBodiesLayout,
@@ -37,6 +38,17 @@ function figure(payload: unknown) {
   if (parsed === null) throw new Error('fixture did not parse')
   return parsed
 }
+
+describe('figure palette', () => {
+  it('follows host theme tokens while keeping paper-looking fallbacks', () => {
+    expect(FIGURE_PALETTE.surface).toBe('var(--dsw-alias-bg-base, #ffffff)')
+    expect(FIGURE_PALETTE.ink).toContain('var(--dsw-alias-label-primary,')
+    expect(FIGURE_PALETTE.muted).toContain('var(--dsw-alias-label-secondary,')
+    expect(FIGURE_PALETTE.block).toContain('color-mix(')
+    expect(FIGURE_PALETTE.wedge).toContain('color-mix(')
+    expect(FIGURE_PALETTE.accent).toBe('#378add')
+  })
+})
 
 const inclineParams: InclineForceParams = {
   angleDeg: 30,

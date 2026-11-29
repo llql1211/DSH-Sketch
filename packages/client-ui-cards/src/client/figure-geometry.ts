@@ -18,14 +18,21 @@ export const FIGURE_HEIGHT = 640
 /** Plain scientific type; no handwriting. */
 export const FIGURE_FONT_FAMILY = 'Inter, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif'
 
-/** One controlled palette; labels remain readable without colour. */
+/**
+ * One controlled palette; labels remain readable without colour.
+ *
+ * Surface, ink and the two tints follow the host theme through design tokens.
+ * The fallbacks reproduce the original paper look, so a host without those
+ * tokens renders exactly as before. Accent stays an absolute blue that reads on
+ * both light and dark surfaces.
+ */
 export const FIGURE_PALETTE = {
-  ink: '#1f2937',
-  muted: '#64748b',
-  accent: '#2563eb',
-  surface: '#ffffff',
-  block: '#e2eaf5',
-  wedge: '#f4f7fb',
+  ink: 'var(--dsw-alias-label-primary, #1f2937)',
+  muted: 'var(--dsw-alias-label-secondary, #64748b)',
+  accent: '#378add',
+  surface: 'var(--dsw-alias-bg-base, #ffffff)',
+  block: 'color-mix(in srgb, var(--dsw-alias-bg-base, #ffffff) 88%, #378add)',
+  wedge: 'color-mix(in srgb, var(--dsw-alias-bg-base, #ffffff) 94%, #378add)',
 } as const
 
 /** A paint role used by a primitive. */

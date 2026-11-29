@@ -327,7 +327,9 @@ export function apply(ctx: Context): void {
       + 'is optional. Mark types: tangent {curve?,x?}, area {curve?,a,b,n?}, poly {curve?,center?,order?,label?}, '
       + 'vline {x,curve?,y0?,y1?,label?,color?,dash?,width?} (a finite guide; y1 defaults to f(x), y0 to 0), '
       + 'point {x,y,text?,dx?,dy?,color?}, text {x,y,text}. Colors are names or #rgb/#rrggbb; dash is '
-      + 'solid|dashed|dotted. Data charts (bar/pie/scatter) are NOT functions: use show_card with kind '
+      + 'solid|dashed|dotted. An explicit `color` is rendered as given and is never inverted or remapped '
+      + 'when the client switches light/dark theme; omit it to use the theme-aware series palette. '
+      + 'Data charts (bar/pie/scatter) are NOT functions: use show_card with kind '
       + '"chart" and real series data. do not write HTML, SVG, or a plotting script yourself — the client '
       + 'renders a live figure from the JSON. The `sketch_function` tool only validates the spec and '
       + 'returns a short computed summary.',
