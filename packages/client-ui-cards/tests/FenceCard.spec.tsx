@@ -16,7 +16,10 @@ beforeEach(() => {
   claims.push(registerCardRenderer('note', {
     id: 'fence-test',
     trust: 'native',
-    component: props => createElement('div', { 'data-kind': props.card.kind }),
+    component: props => createElement('div', {
+      'data-kind': props.card.kind,
+      'data-title': String((props.card.payload as { title?: unknown }).title ?? ''),
+    }),
   }))
 })
 
@@ -43,6 +46,13 @@ describe('an aisketch fence', () => {
   it('renders a ref-only fence from the spec remembered for that call', () => {
     rememberCardRef('fence-ref-1', { version: 1, kind: 'note', payload: {} }, 1)
     expect(render('{"ref":"fence-ref-1"}')).toContain('data-kind="note"')
+  })
+
+  it('renders two ref fences from different calls independently', () => {
+    rememberCardRef('fence-a', { version: 1, kind: 'note', payload: { title: 'A' } }, 1)
+    rememberCardRef('fence-b', { version: 1, kind: 'note', payload: { title: 'B' } }, 2)
+    expect(render('{"ref":"fence-a"}')).toContain('data-title="A"')
+    expect(render('{"ref":"fence-b"}')).toContain('data-title="B"')
   })
 
   it('leaves an unresolved ref as raw code', () => {
