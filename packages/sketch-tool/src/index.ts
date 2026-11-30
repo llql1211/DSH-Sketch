@@ -32,6 +32,7 @@ import {
   upgradeSpec,
 } from '@aisketch/sketch-core'
 import type { CanvasParam, CanvasSpec } from '@aisketch/sketch-core'
+import { createRefStore, resolvePatch, retryHint } from '@aisketch/patch-core'
 
 export const name = 'sketch-tool'
 export const inject = ['tools', 'systemPrompt']
@@ -312,6 +313,8 @@ function asJsonSpec(spec: CanvasSpec): Record<string, JsonValue> {
 }
 
 export function apply(ctx: Context): void {
+  const refStore = createRefStore()
+
   ctx.systemPrompt.section({
     name: 'tool:sketch_function',
     order: ctx.systemPrompt.getSectionOrder('TOOL_WEB_SEARCH'),
@@ -332,7 +335,7 @@ export function apply(ctx: Context): void {
       + 'Data charts (bar/pie/scatter) are NOT functions: use show_card with kind '
       + '"chart" and real series data. do not write HTML, SVG, or a plotting script yourself — the client '
       + 'renders a live figure from the JSON. The `sketch_function` tool only validates the spec and '
-      + 'returns a short computed summary.',
+      + 'returns a short computed summary. A refused call echoes a ref: retry with just the fields to change, e.g. {"ref":"<ref>","set":{"/expr":"sin(2x)"}}, instead of resending the whole canvas. Omitted fields are inherited from the referenced call, and `set` keys are JSON Pointers to paths that already exist (an error like curves[1].width maps to /curves/1/width).',
   })
 
   ctx.tools.register(defineTool({
@@ -350,7 +353,7 @@ export function apply(ctx: Context): void {
       + 'Set `x`/`y` with x_min/x_max/y_min/y_max to fix either window. Optional `marks` add a tangent '
       + 'line, an area sum, a Taylor polynomial, a point or a text note; several marks can share one canvas. '
       + 'Data charts belong to show_card kind "chart", not here. Returns what was drawn plus any computed '
-      + 'quantity.',
+      + 'quantity. A refused call echoes a ref; retry with `ref` plus only the fields to change and an optional `set` map of JSON Pointers instead of resending the whole canvas. Successful calls also return a ref for follow-up edits.',
     parameters: {
       title: {
         type: 'string',
@@ -392,6 +395,15 @@ export function apply(ctx: Context): void {
         type: 'boolean',
         description: 'Show a legend for labelled curves. Defaults to true when any curve has a label.',
       },
+      ref: {
+        type: 'string',
+        description: 'Short handle returned by an earlier sketch_function call, including a refused one. When present, fields you omit are inherited from that call; supply only the fields you want to change.',
+      },
+      set: {
+        type: 'object',
+        additionalProperties: true,
+        description: 'With `ref`, a map of JSON Pointer to replacement value, e.g. {"/expr":"sin(2x)"} or {"/params/A/2":1.5}. Pointers must name paths that already exist; the "-" array token appends. Requires `ref`.',
+      },
     },
     output: {
       schema: {
@@ -405,37 +417,54 @@ export function apply(ctx: Context): void {
             description: 'The canonical canvas specification, replayed by the card.',
           },
           summary: { type: 'string', required: true },
+          ref: {
+            type: 'string',
+            required: true,
+            description: 'Handle for this call, returned so a later call can patch only the fields that need changing.',
+          },
         },
       },
-      render: (_args, value) => [{ type: 'text', text: value.summary }],
+      render: (_args, value) => [{
+        type: 'text',
+        text: `${value.summary}\n- ref: ${value.ref} (use with "set" to patch fields)`,
+      }],
       presentationMeta: (_args, value) => ({ spec: value.spec }),
     },
     async execute(rawArgs, exec) {
       if (exec.signal.aborted) throw new Error('tool call aborted')
-      const args = rawArgs as unknown as SketchArgs
-      validateArgs(args)
+      const ref = String(exec.callId)
+      // Failed calls are remembered too: the model patches the exact arguments
+      // that were refused, rather than reconstructing a full spec from prose.
+      refStore.remember(ref, rawArgs)
+      try {
+        const effective = resolvePatch(rawArgs as Record<string, unknown>, refStore)
+        const args = effective as unknown as SketchArgs
+        validateArgs(args)
 
-      const upgraded = upgradeSpec(args as unknown)
-      if (upgraded === null) throw new Error('invalid canvas: no drawable curves')
-      // A model that guesses an unused parameter should still get a picture;
-      // keep the spec free of sliders that nothing can move.
-      const { params: declared, ...rest } = upgraded
-      const used = new Set(canvasParameters(upgraded))
-      const params: Record<string, CanvasParam> = {}
-      for (const [name, tuple] of Object.entries(declared ?? {})) {
-        if (used.has(name)) params[name] = tuple
-      }
-      const spec: CanvasSpec = { ...rest, ...Object.keys(params).length > 0 ? { params } : {} }
-      for (const expr of canvasExpressions(spec)) {
-        const error = compileError(expr)
-        if (error !== null) throw new Error(`cannot parse expression "${expr}": ${error}`)
-      }
+        const upgraded = upgradeSpec(args as unknown)
+        if (upgraded === null) throw new Error('invalid canvas: no drawable curves')
+        // A model that guesses an unused parameter should still get a picture;
+        // keep the spec free of sliders that nothing can move.
+        const { params: declared, ...rest } = upgraded
+        const used = new Set(canvasParameters(upgraded))
+        const params: Record<string, CanvasParam> = {}
+        for (const [name, tuple] of Object.entries(declared ?? {})) {
+          if (used.has(name)) params[name] = tuple
+        }
+        const spec: CanvasSpec = { ...rest, ...Object.keys(params).length > 0 ? { params } : {} }
+        for (const expr of canvasExpressions(spec)) {
+          const error = compileError(expr)
+          if (error !== null) throw new Error(`cannot parse expression "${expr}": ${error}`)
+        }
 
-      const geometry = resolveCanvas(spec)
-      if (geometry.curves.every((curve) => curve.points.length === 0)) {
-        throw new Error('cannot parse expression: no curve produced finite samples')
+        const geometry = resolveCanvas(spec)
+        if (geometry.curves.every((curve) => curve.points.length === 0)) {
+          throw new Error('cannot parse expression: no curve produced finite samples')
+        }
+        return { ref, spec: asJsonSpec(spec), summary: summarize(spec, geometry) }
+      } catch (error) {
+        throw new Error(retryHint(ref, error))
       }
-      return { spec: asJsonSpec(spec), summary: summarize(spec, geometry) }
     },
     presentCall: presentSketchCall,
     presentResult: presentSketchResult,

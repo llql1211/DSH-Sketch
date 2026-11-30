@@ -14,7 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@aisketch/sketch-core": "workspace:*"
+    "@aisketch/sketch-core": "workspace:*",
+    "@aisketch/patch-core": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",

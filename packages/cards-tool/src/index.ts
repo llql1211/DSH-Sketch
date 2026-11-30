@@ -25,6 +25,7 @@ import {
   summarizeCard, validateCardArgs,
 } from '@aisketch/cards-core'
 import type { CardSpec } from '@aisketch/cards-core'
+import { createRefStore, resolvePatch, retryHint } from '@aisketch/patch-core'
 import { buildDrawPreview, routeOf } from './preview.ts'
 import type { PreviewAttachment } from './preview.ts'
 
@@ -224,6 +225,8 @@ function asJsonCard(card: CardSpec): Record<string, JsonValue> {
  * @param ctx - Host context carrying the Tool registry and the system prompt.
  */
 export function apply(ctx: Context): void {
+  const refStore = createRefStore()
+
   ctx.systemPrompt.section({
     name: `tool:${CARD_TOOL_NAME}`,
     order: ctx.systemPrompt.getSectionOrder('TOOL_WEB_SEARCH'),
@@ -254,7 +257,7 @@ export function apply(ctx: Context): void {
       + 'A draft is private and does not appear in the conversation. Never publish intermediate versions '
       + 'and do not paste the self-check or an element list into the reply; a short lead-in, the fenced '
       + 'card, and the next paragraph are enough. If the request is a trivial mark you are sure about, '
-      + 'write the full spec inline in the fence instead.',
+      + 'write the full spec inline in the fence instead. A refused call echoes a ref: retry with just the fields to change, e.g. {"ref":"<ref>","set":{"/payload/elements/3/color":"red"}}, instead of resending the whole spec. Omitted fields are inherited from the referenced call; `set` keys are JSON Pointers to paths that already exist (a draw error like "element 3: color" maps to /payload/elements/3/color). A successful call also returns a ref for follow-up edits; publish the ref of the call you actually want shown.',
   })
 
   ctx.tools.register(defineTool({
@@ -275,12 +278,11 @@ export function apply(ctx: Context): void {
       + 'the full spec inline in that fence is also accepted. Place it between the paragraphs it explains. '
       + 'In the preview every character is drawn as a gray width box (font-free raster) for English and Chinese '
       + 'alike; the published card renders real glyphs, so do not rewrite or trace the text because of the '
-      + 'boxes. Do not publish intermediate revisions.',
+      + 'boxes. Do not publish intermediate revisions. A refused call echoes a ref; retry with `ref` plus only the fields to change and an optional `set` map of JSON Pointers instead of resending the whole spec. Successful calls also return a ref for follow-up edits.',
     parameters: {
       kind: {
         type: 'string',
-        required: true,
-        description: `Renderer key: "${FLOWCHART_KIND}", "${FIGURE_KIND}", "${CHART_KIND}" or "${DRAW_KIND}". Tables are not supported; write them as Markdown in the reply, function graphs in an aisketch-plot fence, and real-data charts with kind "${CHART_KIND}". Letters, digits, ".", "_" or "-", at most ${MAX_KIND_LENGTH} characters.`,
+        description: `Renderer key: "${FLOWCHART_KIND}", "${FIGURE_KIND}", "${CHART_KIND}" or "${DRAW_KIND}". Tables are not supported; write them as Markdown in the reply, function graphs in an aisketch-plot fence, and real-data charts with kind "${CHART_KIND}". Letters, digits, ".", "_" or "-", at most ${MAX_KIND_LENGTH} characters. Omit when a ref supplies the base call.`,
       },
       title: {
         type: 'string',
@@ -289,8 +291,7 @@ export function apply(ctx: Context): void {
       payload: {
         type: 'object',
         additionalProperties: true,
-        required: true,
-        description: `Kind-owned JSON object. ${FLOWCHART_PAYLOAD_HINT} ${FIGURE_PAYLOAD_HINT} ${CHART_PAYLOAD_HINT} ${DRAW_PAYLOAD_HINT}`,
+        description: `Kind-owned JSON object. ${FLOWCHART_PAYLOAD_HINT} ${FIGURE_PAYLOAD_HINT} ${CHART_PAYLOAD_HINT} ${DRAW_PAYLOAD_HINT} Omit when a ref supplies the base call.`,
       },
       preview: {
         type: 'boolean',
@@ -299,6 +300,15 @@ export function apply(ctx: Context): void {
       draft: {
         type: 'boolean',
         description: 'Draw cards only: submit this as a private draft. The preview and self-check come back to you, but no card is shown to the user. Inspect it, then publish the drawing once with the ref from the result in an aisketch fence; do not repeat the JSON. Do not publish intermediate revisions.',
+      },
+      ref: {
+        type: 'string',
+        description: 'Short handle returned by an earlier show_card call, including a refused one. When present, fields you omit are inherited from that call; supply only the fields you want to change.',
+      },
+      set: {
+        type: 'object',
+        additionalProperties: true,
+        description: 'With `ref`, a map of JSON Pointer to replacement value, e.g. {"/payload/elements/3/color":"red"}. Pointers must name paths that already exist; the "-" array token appends. Requires `ref`.',
       },
     },
     output: {
@@ -352,34 +362,43 @@ export function apply(ctx: Context): void {
     },
     async execute(rawArgs, exec) {
       if (exec.signal.aborted) throw new Error('tool call aborted')
-      const admitted = validateCardArgs(rawArgs)
-      if (!admitted.ok) throw new Error(`invalid card: ${admitted.error}`)
+      const ref = String(exec.callId)
+      // Remember failed calls too: the model must be able to patch the very
+      // arguments that were refused, not only a previous successful draw.
+      refStore.remember(ref, rawArgs)
+      try {
+        const effective = resolvePatch(rawArgs as Record<string, unknown>, refStore)
+        const admitted = validateCardArgs(effective)
+        if (!admitted.ok) throw new Error(`invalid card: ${admitted.error}`)
 
-      let selfCheck: string | undefined
-      let preview: PreviewAttachment | undefined
-      if (admitted.card.kind === DRAW_KIND) {
-        const draw = parseDrawPayload(admitted.card.payload)
-        if (draw !== null) {
-          selfCheck = formatDrawDiagnostics(analyzeDraw(buildDrawDisplayList(draw)))
-          if (rawArgs.draft === true) {
-            selfCheck += '\n- private draft: not shown to the user; publish this spec once with the ref below in an aisketch fence.'
-          }
-          if (rawArgs.preview !== false && !exec.signal.aborted) {
-            const outcome = await buildDrawPreview(ctx, draw, routeOf(exec), exec.signal)
-            if (outcome.ok) {
-              preview = outcome.preview.attachment
-              selfCheck = `${selfCheck}\n- preview text is drawn as gray per-character boxes (font-free raster); the published card renders real glyphs, so do not rewrite or trace CJK text because of the boxes.`
-            } else selfCheck = `${selfCheck}\n- preview skipped: ${outcome.skipped}`
+        let selfCheck: string | undefined
+        let preview: PreviewAttachment | undefined
+        if (admitted.card.kind === DRAW_KIND) {
+          const draw = parseDrawPayload(admitted.card.payload)
+          if (draw !== null) {
+            selfCheck = formatDrawDiagnostics(analyzeDraw(buildDrawDisplayList(draw)))
+            if (effective.draft === true) {
+              selfCheck += '\n- private draft: not shown to the user; publish this spec once with the ref below in an aisketch fence.'
+            }
+            if (effective.preview !== false && !exec.signal.aborted) {
+              const outcome = await buildDrawPreview(ctx, draw, routeOf(exec), exec.signal)
+              if (outcome.ok) {
+                preview = outcome.preview.attachment
+                selfCheck = `${selfCheck}\n- preview text is drawn as gray per-character boxes (font-free raster); the published card renders real glyphs, so do not rewrite or trace CJK text because of the boxes.`
+              } else selfCheck = `${selfCheck}\n- preview skipped: ${outcome.skipped}`
+            }
           }
         }
-      }
 
-      return {
-        ref: String(exec.callId),
-        card: asJsonCard(admitted.card),
-        summary: summarizeCard(admitted.card),
-        ...selfCheck === undefined ? {} : { selfCheck },
-        ...preview === undefined ? {} : { preview },
+        return {
+          ref,
+          card: asJsonCard(admitted.card),
+          summary: summarizeCard(admitted.card),
+          ...selfCheck === undefined ? {} : { selfCheck },
+          ...preview === undefined ? {} : { preview },
+        }
+      } catch (error) {
+        throw new Error(retryHint(ref, error))
       }
     },
     presentCall: presentCardCall,

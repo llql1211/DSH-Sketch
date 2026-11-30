@@ -3,8 +3,8 @@ import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { ToolCallBlock } from '@deepseek-ai/dsh-llm'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 
-export function call(name: string, args: unknown): ToolCallBlock {
-  return { type: 'tool-call', id: ToolCallId('c1'), name, arguments: JSON.stringify(args) }
+export function call(name: string, args: unknown, id = 'c1'): ToolCallBlock {
+  return { type: 'tool-call', id: ToolCallId(id), name, arguments: JSON.stringify(args) }
 }
 
 export async function run(tools: unknown, input: ToolCallBlock, agent?: unknown): Promise<ToolExecutionResult> {

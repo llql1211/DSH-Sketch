@@ -175,6 +175,14 @@
 2. **几何是载荷的纯函数。** 流程图分层、换行、箭头锚点、扇开偏移，函数图采样、视窗、数值微分/积分，全部由确定性引擎算。同一 spec 必然同一张图，因此回放等价，也能在 vitest 里断言，不需要 DOM。
 3. **校验在 Host 就做。** 列数/行数、节点数/连线数、id 唯一、`shape` 取值、每条连线必须指向已声明节点；不做「画出来少一条边」这种事。报错让模型自己改。
 
+**报错后只改几个字段。** 两个工具都会把本次调用的原始参数按 call id 记在 Host 侧（失败调用也记），并在拒绝文本里回显 `ref`。模型无需重发整份 spec：
+
+```json
+{"ref":"<上一条结果里的 ref>","set":{"/payload/elements/3/color":"red"}}
+```
+
+`ref` 之后的字段省略即继承原调用，`set` 的键是必须已存在的 JSON Pointer（`-` 表示数组追加），合并后的完整参数仍走原来的校验器。`sketch_function` 同样支持 `/expr`、`/params/A/2` 这类路径；成功调用也返回 `ref`，最终围栏请用**这次补丁调用的新 ref**。原始 ref 与新 ref 指向各自独立的 spec，同一条消息里可以并排放两个围栏做「修改前 / 修改后」对比。
+
 ---
 
 ## 四、安装
@@ -216,7 +224,7 @@ dsh --profile <profile> --dump-config    # 应见 4 行 insert
 
 ## 五、架构
 
-七个包，全部 `@aisketch/*`，**base 仓一行未改**：
+八个包，全部 `@aisketch/*`，**base 仓一行未改**：
 
 | 包 | 职责 |
 |---|---|
@@ -227,6 +235,7 @@ dsh --profile <profile> --dump-config    # 应见 4 行 insert
 | `packages/sketch-tool` | Host 工具 `sketch_function`：schema、校验、摘要、`presentationMeta` |
 | `packages/client-ui-sketch` | 浏览器半边：`tool.call.toolview` 过程行 + `turnTail` 产出物卡，同一 `SketchFigure` |
 | `packages/sketch-bundle` | 装配包：`dsh.bundle.patch` → `cordis.patch.yml`（4 行 insert） |
+| `packages/patch-core` | 局部修复内核：按 call id 暂存原始参数（含失败调用）、JSON Pointer 字段覆盖、ref 回显 |
 
 ### 两张脸
 

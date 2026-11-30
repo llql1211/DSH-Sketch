@@ -305,3 +305,45 @@ describe('result shape', () => {
     expect(result.meta).toMatchObject({ spec: { curves: ['x^3'] } })
   })
 })
+
+describe('partial repair with ref and set', () => {
+  it('returns a ref for follow-up edits', async () => {
+    const result = await run(ctx.tools, call('sketch_function', { expr: 'x^2' }))
+    expect(result.isError).toBeFalsy()
+    expect(result.value).toMatchObject({ ref: 'c1' })
+    expect(textOf(result.content)).toContain('- ref: c1')
+  })
+
+  it('repairs a refused expression without resending the canvas', async () => {
+    const bad = await run(ctx.tools, call('sketch_function', { expr: 'sin(' }))
+    expect(bad.isError).toBe(true)
+    expect(textOf(bad.content)).toContain('ref: c1; retry with')
+
+    const patched = await run(ctx.tools, call('sketch_function', {
+      ref: 'c1', set: { '/expr': 'sin(x)' },
+    }, 'c2'))
+    expect(patched.isError).toBeFalsy()
+    expect(patched.value).toMatchObject({ spec: { curves: ['sin(x)'] } })
+  })
+
+  it('patches a nested parameter value', async () => {
+    await run(ctx.tools, call('sketch_function', {
+      expr: 'A*x', params: { A: [0, 3, 1] },
+    }))
+    const patched = await run(ctx.tools, call('sketch_function', {
+      ref: 'c1', set: { '/params/A/2': 2 },
+    }, 'c2'))
+    expect(patched.isError).toBeFalsy()
+    expect(textOf(patched.content)).toContain('A=2')
+  })
+
+  it('refuses an unknown ref and a set without one', async () => {
+    const unknown = await run(ctx.tools, call('sketch_function', { ref: 'missing', expr: 'x' }))
+    expect(unknown.isError).toBe(true)
+    expect(textOf(unknown.content)).toContain('is not in this session')
+
+    const orphan = await run(ctx.tools, call('sketch_function', { set: { '/expr': 'x' } }))
+    expect(orphan.isError).toBe(true)
+    expect(textOf(orphan.content)).toContain('set needs a ref')
+  })
+})

@@ -22,6 +22,9 @@ importers:
       '@aisketch/cards-core':
         specifier: workspace:*
         version: link:../cards-core
+      '@aisketch/patch-core':
+        specifier: workspace:*
+        version: link:../patch-core
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: ~4.1.0
@@ -149,6 +152,15 @@ importers:
         specifier: ^4.1.11
         version: 4.1.11(@types/node@26.6.3)(vite@8.3.1(@types/node@26.6.3))
 
+  packages/patch-core:
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.8
+        version: 4.1.11(@types/node@26.6.3)(vite@8.3.1(@types/node@26.6.3))
+
   packages/sketch-bundle:
     dependencies:
       '@aisketch/cards-tool':
@@ -179,6 +191,9 @@ importers:
 
   packages/sketch-tool:
     dependencies:
+      '@aisketch/patch-core':
+        specifier: workspace:*
+        version: link:../patch-core
       '@aisketch/sketch-core':
         specifier: workspace:*
         version: link:../sketch-core

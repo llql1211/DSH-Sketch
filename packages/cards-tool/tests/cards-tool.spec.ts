@@ -375,7 +375,69 @@ describe('the browser contract', () => {
 
   it('presents nothing at all for arguments the schema refuses', () => {
     const [definition] = capture()
-    expect(definition?.presentCall({})).toBeUndefined()
-    expect(definition?.presentResult({}, { content: [{ type: 'text', text: 'x' }] })).toBeUndefined()
+    // kind is optional now so a ref-only patch call can reach the Host; a wrong
+    // type is still refused before execute, which is what this contract pins.
+    const refused = { kind: 123 }
+    expect(definition?.presentCall(refused)).toBeUndefined()
+    expect(definition?.presentResult(refused, { content: [{ type: 'text', text: 'x' }] })).toBeUndefined()
+  })
+})
+
+describe('partial repair with ref and set', () => {
+  it('patches one field of a previously admitted card', async () => {
+    const first = await run(ctx.tools, call('show_card', {
+      kind: 'chart',
+      payload: { series: [{ label: 'a', data: [1, 2] }] },
+    }))
+    expect(first.isError).toBeFalsy()
+
+    const patched = await run(ctx.tools, call('show_card', {
+      ref: 'c1',
+      set: { '/payload/series/0/data/1': 7 },
+    }, 'c2'))
+    expect(patched.isError).toBeFalsy()
+    expect(patched.value).toMatchObject({
+      // A patch is a new call: publish its ref, not the one that was patched.
+      ref: 'c2',
+      card: { kind: 'chart', payload: { series: [{ label: 'a', data: [1, 7] }] } },
+    })
+  })
+
+  it('echoes a ref on a refused call and repairs it without resending', async () => {
+    const bad = await run(ctx.tools, call('show_card', {
+      kind: 'figure',
+      payload: { template: 'incline_force', params: { angleDeg: 90, massKg: 2, frictionCoeff: 0.5 } },
+    }))
+    expect(bad.isError).toBe(true)
+    expect(textOf(bad.content)).toContain('ref: c1; retry with')
+
+    const patched = await run(ctx.tools, call('show_card', {
+      ref: 'c1',
+      set: { '/payload/params/angleDeg': 30 },
+    }, 'c2'))
+    expect(patched.isError).toBeFalsy()
+    expect(patched.value).toMatchObject({ card: { payload: { params: { angleDeg: 30 } } } })
+  })
+
+  it('inherits omitted fields such as the title from the referenced call', async () => {
+    await run(ctx.tools, call('show_card', {
+      kind: 'chart', title: '原始标题',
+      payload: { series: [{ label: 'a', data: [1] }] },
+    }))
+    const patched = await run(ctx.tools, call('show_card', {
+      ref: 'c1', payload: { series: [{ label: 'b', data: [2] }] },
+    }, 'c2'))
+    expect(patched.isError).toBeFalsy()
+    expect(patched.value).toMatchObject({ card: { title: '原始标题', payload: { series: [{ label: 'b' }] } } })
+  })
+
+  it('refuses an unknown ref and a set without one', async () => {
+    const unknown = await run(ctx.tools, call('show_card', { ref: 'missing', kind: 'chart', payload: {} }))
+    expect(unknown.isError).toBe(true)
+    expect(textOf(unknown.content)).toContain('is not in this session')
+
+    const orphan = await run(ctx.tools, call('show_card', { set: { '/payload/title': 'x' } }))
+    expect(orphan.isError).toBe(true)
+    expect(textOf(orphan.content)).toContain('set needs a ref')
   })
 })

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 
 ### Added
 
+- `show_card` 与 `sketch_function` 支持按 `ref` 局部修复：拒绝文本回显本次调用的 ref，模型只需提交改动的字段和 `set`（JSON Pointer→值）即可重试，省略字段继承原调用；合并后的参数仍走原有 Host 校验。两个工具的提示词、schema 与测试同步更新；`sketch_function` 的结果也新增 ref 供后续续改
 - `sketch_function` 与 `aisketch-plot` 画布新增可选 `title`（与 `show_card` 一致）：卡片左上角优先显示标题，未填写时仍回退到首条表达式；工具参数、校验、提示词与持久化 spec 同步支持
 
 ### Changed
