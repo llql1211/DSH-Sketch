@@ -318,24 +318,15 @@ export function apply(ctx: Context): void {
   ctx.systemPrompt.section({
     name: 'tool:sketch_function',
     order: ctx.systemPrompt.getSectionOrder('TOOL_WEB_SEARCH'),
-    text: 'When the answer involves a function graph, a curve comparison, a derivative, an area, or a '
+    text: 'When the answer involves a function graph, a curve comparison, a derivative, an area or a '
       + 'Taylor approximation, put a fenced block tagged aisketch-plot on the opening line (```aisketch-plot) '
-      + 'in your answer, containing the canvas spec as JSON. Place the fence right after the sentence it '
-      + 'illustrates and continue the explanation in the next paragraph, so the plot sits between text '
-      + 'instead of at the end. A canvas is {"title":"short heading", "curves":["x^2", ...], "x":[min,max], "y":[min,max], '
-      + '"params":{"A":[min,max,value]}, "marks":[...], "legend":true}. `title` is optional: write a short '
-      + 'descriptive heading (at most 200 characters, like show_card) for the card top-left; without it '
-      + 'the first expression is shown. `curves` are y=f(x) expressions '
-      + '(bare strings or {expr,color,dash,width,label} objects), x/y windows are optional, and every mark '
-      + 'is optional. Mark types: tangent {curve?,x?}, area {curve?,a,b,n?}, poly {curve?,center?,order?,label?}, '
-      + 'vline {x,curve?,y0?,y1?,label?,color?,dash?,width?} (a finite guide; y1 defaults to f(x), y0 to 0), '
-      + 'point {x,y,text?,dx?,dy?,color?}, text {x,y,text}. Colors are names or #rgb/#rrggbb; dash is '
-      + 'solid|dashed|dotted. An explicit `color` is rendered as given and is never inverted or remapped '
-      + 'when the client switches light/dark theme; omit it to use the theme-aware series palette. '
-      + 'Data charts (bar/pie/scatter) are NOT functions: use show_card with kind '
-      + '"chart" and real series data. do not write HTML, SVG, or a plotting script yourself — the client '
-      + 'renders a live figure from the JSON. The `sketch_function` tool only validates the spec and '
-      + 'returns a short computed summary. A refused call echoes a ref: retry with just the fields to change, e.g. {"ref":"<ref>","set":{"/expr":"sin(2x)"}}, instead of resending the whole canvas. Omitted fields are inherited from the referenced call, and `set` keys are JSON Pointers to paths that already exist (an error like curves[1].width maps to /curves/1/width).',
+      + 'in your answer, containing the canvas spec as JSON, placed right after the sentence it '
+      + 'illustrates and before the next paragraph. Data charts (bar/pie/scatter) are not functions: '
+      + 'use show_card with kind "chart" and real series data. do not write HTML, SVG, or a plotting '
+      + 'script yourself — the client renders a live figure from the JSON. The sketch_function tool '
+      + 'validates the spec and returns a short computed summary plus a ref; retry a refused call '
+      + 'with `ref` and only the fields to change. Parameter grammar and a compact example are in '
+      + 'the sketch_function tool definition.',
   })
 
   ctx.tools.register(defineTool({
@@ -343,7 +334,7 @@ export function apply(ctx: Context): void {
     description:
       'Validate a function-canvas spec and return a short computed summary. The public figure goes in '
       + 'the FINAL answer as a fenced ```aisketch-plot block containing this exact JSON spec, placed '
-      + 'between the paragraphs it explains. '
+      + 'between the paragraphs it explains. Example: {"title":"short heading","curves":["x^2"]}. '
       + 'Set an optional `title` (at most 200 characters) to name the plot in the card header, the way '
       + 'show_card names its cards; when omitted the first expression is shown. '
       + 'Give 1..8 curves as `curves` (bare "y=f(x)" strings, or {expr,color,dash,width,label} objects) '

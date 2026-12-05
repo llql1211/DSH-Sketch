@@ -43,7 +43,14 @@ describe('registration', () => {
     expect(prompt).toContain('do not write HTML')
     expect(prompt).toContain('aisketch-plot')
     expect(prompt).toContain('chart')
-    expect(prompt).toContain('"title":"short heading"')
+    expect(prompt).not.toContain('"title":"short heading"')
+  })
+
+  it('keeps the canvas example in the tool definition', () => {
+    const schema = ctx.tools.schemas().find(candidate => candidate.name === 'sketch_function') as unknown as {
+      description: string
+    }
+    expect(schema.description).toContain('"title":"short heading"')
   })
 })
 

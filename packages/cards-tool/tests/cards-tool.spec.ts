@@ -337,11 +337,16 @@ describe('showing a data chart', () => {
     expect(serialized).toContain('A pie uses only the first series')
   })
 
-  it('states the routing rule and a complete example in the system prompt', async () => {
+  it('keeps the routing rule in the system prompt and the chart example only in the schema', async () => {
     const prompt = renderPrompt(await ctx.systemPrompt.assemble({}))
     expect(prompt).toContain('real-data charts as a "chart" card')
-    expect(prompt).toContain('"series": [{"label":"上学期","data":[72,85,63]}')
-    expect(prompt).toContain('"categories":["语文","数学","英语"]')
+    expect(prompt).not.toContain('"series": [{"label":"上学期","data":[72,85,63]}')
+    const schema = ctx.tools.schemas().find(candidate => candidate.name === 'show_card') as unknown as {
+      parameters: { properties: { payload: { description: string } } }
+    }
+    const grammar = schema.parameters.properties.payload.description
+    expect(grammar).toContain('"series": [{"label":"上学期","data":[72,85,63]}')
+    expect(grammar).toContain('"categories":["语文","数学","英语"]')
   })
 
   it('leaves the output schema untouched when adding the kind', () => {

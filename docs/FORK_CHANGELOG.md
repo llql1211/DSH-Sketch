@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 
 ### Changed
 
+- 精简 `show_card` 与 `sketch_function` 的常驻上下文：payload 语法只在 `payload` 参数描述里保留一份，顶层 `description` 改为指向它；系统提示词移除重复的 chart 示例、重复的表格规则与美术规范中的交付说明，保留路由规则、中文触发词、长度上限和 draft→ref 发布流程。实测每轮固定开销下降约 2.5K token，画图能力与首轮调用质量不变
 - 重写 `docs/FORK.md` 为面向用户的 fork 指南：以「能做什么 / 怎么用 / 与上游的差异 / 安装 / 反馈」组织内容，维护者信息收拢到末尾附录
 
 ### Fixed
