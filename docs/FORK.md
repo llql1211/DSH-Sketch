@@ -55,7 +55,7 @@
 
 ## 五、版本与来源
 
-- 当前版本：`v0.4.0+upstream.0.3.0`。意思是「本 fork 自己的 0.4.0，基于上游 0.3.0」；`+upstream.0.3.0` 只作来源标记，不参与版本先后比较。
+- 当前版本：`v0.4.1+upstream.0.3.0`。意思是「本 fork 自己的 0.4.1，基于上游 0.3.0」；`+upstream.0.3.0` 只作来源标记，不参与版本先后比较。
 - 上游项目：[QinLuza/dsh-aisketch](https://github.com/QinLuza/dsh-aisketch)，许可证 MIT © QinLuza。
 - 逐版更新记录见 [FORK_CHANGELOG.md](FORK_CHANGELOG.md)。
 

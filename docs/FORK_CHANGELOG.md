@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 
 ## [未发布]
 
+## [0.4.1+upstream.0.3.0] - 2026-12-05
+
+本版把上一版未发布的改动与提示词去重一起发布。上游基线仍为 **v0.3.0**（commit `370936c`），本次未跟进新的上游提交。
+
 ### Added
 
 - `show_card` 与 `sketch_function` 支持按 `ref` 局部修复：拒绝文本回显本次调用的 ref，模型只需提交改动的字段和 `set`（JSON Pointer→值）即可重试，省略字段继承原调用；合并后的参数仍走原有 Host 校验。两个工具的提示词、schema 与测试同步更新；`sketch_function` 的结果也新增 ref 供后续续改
@@ -93,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - 图表与卡片文字适配 DSH 主题：配色随明暗自适应、修正暗色文字发黑与字体回退到宋体
 - 说明预览文字方块是宿主无字体栅格化下的占位符，发布卡片渲染真实字形
 
-[未发布]: <https://github.com/llql1211/DSH-Sketch/compare/v0.4.0+upstream.0.3.0...HEAD>
+[未发布]: <https://github.com/llql1211/DSH-Sketch/compare/v0.4.1+upstream.0.3.0...HEAD>
+[0.4.1+upstream.0.3.0]: <https://github.com/llql1211/DSH-Sketch/compare/v0.4.0+upstream.0.3.0...v0.4.1+upstream.0.3.0>
 [0.4.0+upstream.0.3.0]: <https://github.com/llql1211/DSH-Sketch/compare/v0.3.0+fork.1...v0.4.0+upstream.0.3.0>
 [0.3.0+fork.1]: <https://github.com/llql1211/DSH-Sketch/compare/v0.3.0...v0.3.0+fork.1>

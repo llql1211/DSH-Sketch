@@ -1,6 +1,6 @@
 {
   "name": "@aisketch/patch-core",
-  "version": "0.4.0+upstream.0.3.0",
+  "version": "0.4.1+upstream.0.3.0",
   "description": "Ref-keyed raw-argument store and JSON Pointer field patches shared by the Host drawing tools",
   "type": "module",
   "license": "MIT",
